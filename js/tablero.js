@@ -67,7 +67,7 @@
       this.abrir([i]);
     }
 
-    // Doble clic en un número: abre el resto si ya tiene sus banderas.
+    // Clic en un número: abre el resto si ya tiene sus banderas.
     descubrirAlrededor(i) {
       const casilla = this.casillas[i];
       if (this.estado !== "jugando" || !casilla.abierta || !casilla.numero) return;

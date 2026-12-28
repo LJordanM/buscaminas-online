@@ -141,7 +141,10 @@
   /* ---------- Ratón, dedo y teclado ---------- */
 
   const indice = (e) => {
-    const b = e.target.closest?.(".casilla");
+    // Si el ratón se mueve a otra casilla durante el clic, el evento llega al tablero:
+    // cuenta la casilla donde se suelta, como en el buscaminas clásico.
+    const nodo = e.target === $("tablero") ? document.elementFromPoint(e.clientX, e.clientY) : e.target;
+    const b = nodo?.closest?.("#tablero .casilla");
     return b ? Number(b.dataset.i) : -1;
   };
   let pulsacion = 0;
@@ -173,6 +176,11 @@
       ignorarClic = true;
       alrededor(i);
       return;
+    } else if (tablero.casillas[i].abierta) {
+      // Sobre un número basta un clic, izquierdo o derecho, y actúa al pulsar.
+      ignorarClic = true;
+      alrededor(i);
+      return;
     } else if (e.button === 2) {
       bandera(i);
       return;
@@ -197,15 +205,11 @@
   $("tablero").addEventListener("click", (e) => {
     const i = indice(e);
     if (i < 0) return;
-    if (ignorarClic) { ignorarClic = false; return; }
-    const abierta = tablero.casillas[i].abierta;
-    // En pantalla táctil basta un toque sobre el número.
-    if (abierta) { if (tactil) alrededor(i); } else if (modoBandera) bandera(i);
+    // detail es 0 cuando el clic no viene del ratón ni del dedo (lectores de pantalla).
+    if (ignorarClic && e.detail) { ignorarClic = false; return; }
+    if (tablero.casillas[i].abierta) alrededor(i);
+    else if (modoBandera) bandera(i);
     else descubrir(i);
-  });
-  $("tablero").addEventListener("dblclick", (e) => {
-    const i = indice(e);
-    if (i >= 0 && !tactil) alrededor(i);
   });
 
   $("tablero").addEventListener("keydown", (e) => {
