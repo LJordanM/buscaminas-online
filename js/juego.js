@@ -163,36 +163,28 @@
     enfocar(i);
     ignorarClic = false;
     tactil = e.pointerType === "touch";
-    if (tactil) {
-      clearTimeout(pulsacion);
-      pulsacion = setTimeout(() => {
-        ignorarClic = true;
-        bandera(i);
-        navigator.vibrate?.(30);
-      }, 350);
-    } else if (e.button === 1 || e.buttons === 3) {
-      // Botón central, o izquierdo y derecho a la vez.
-      e.preventDefault();
+    if (!tactil) return;
+    clearTimeout(pulsacion);
+    pulsacion = setTimeout(() => {
       ignorarClic = true;
-      alrededor(i);
-      return;
-    } else if (tablero.casillas[i].abierta) {
-      // Sobre un número basta un clic, izquierdo o derecho, y actúa al pulsar.
-      ignorarClic = true;
-      alrededor(i);
-      return;
-    } else if (e.button === 2) {
       bandera(i);
-      return;
-    }
+      navigator.vibrate?.(30);
+    }, 350);
     if (!tablero.terminado) ponerCara("susto");
   });
-  // Con un botón ya pulsado, el segundo llega como pointermove, no como pointerdown.
+  // Ratón: el izquierdo descubre y el derecho solo pone o quita banderas. Se usa mousedown
+  // porque pointerdown no avisa del segundo botón si el primero sigue pulsado.
   $("tablero").addEventListener("mousedown", (e) => {
     const i = indice(e);
-    if (i < 0 || tactil || e.buttons !== 3 || ignorarClic) return;
-    ignorarClic = true;
-    alrededor(i);
+    if (i < 0 || tactil) return;
+    if (e.button === 2) return bandera(i);
+    if (e.button !== 0) return;
+    ignorarClic = false;
+    if (tablero.casillas[i].abierta) {
+      // Sobre un número actúa al pulsar, sin esperar a soltar.
+      ignorarClic = true;
+      alrededor(i);
+    } else if (!tablero.terminado) ponerCara("susto");
   });
   const soltar = () => {
     clearTimeout(pulsacion);
