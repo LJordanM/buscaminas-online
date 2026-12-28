@@ -3,16 +3,17 @@
   "use strict";
 
   const { NIVELES, Tablero } = window.Buscaminas;
-  const { limpiarNombre, nombreValido, claveDe, recordsLocales, recordsCompartidos } = window.Records;
+  const { nombreValido, ErrorJugador, crearServidor } = window.Servidor;
   const $ = (id) => document.getElementById(id);
 
   // localStorage puede estar bloqueado (modo privado estricto).
   const almacen = {
     getItem(k) { try { return localStorage.getItem(k); } catch { return null; } },
     setItem(k, v) { try { localStorage.setItem(k, v); } catch { /* sin guardar */ } },
+    removeItem(k) { try { localStorage.removeItem(k); } catch { /* sin guardar */ } },
   };
-  const url = (window.BUSCAMINAS_CONFIG?.databaseUrl || "").trim();
-  const records = url ? recordsCompartidos(url) : recordsLocales(almacen);
+  const config = window.BUSCAMINAS_CONFIG || {};
+  const servidor = config.apiKey && config.databaseURL ? crearServidor(config, almacen) : null;
 
   let nivel = almacen.getItem("buscaminas.nivel");
   if (!Object.hasOwn(NIVELES, nivel)) nivel = "principiante";
@@ -23,7 +24,6 @@
   let final = 0;
   let reloj = 0;
   let modoBandera = false;
-  let marcaPendiente = null;
 
   /* ---------- Marcadores y cara ---------- */
 
@@ -253,75 +253,142 @@
     if (e.target.dataset.nivel) elegirNivel(e.target.dataset.nivel);
   });
 
-  /* ---------- Récords ---------- */
+  /* ---------- Puntuaciones ---------- */
 
   let peticion = 0;
   async function actualizarRecords() {
+    if (!servidor) {
+      $("aviso").textContent = "La tabla todavía no está conectada. Los tiempos no se guardan.";
+      return;
+    }
     const esta = ++peticion;
     try {
-      const lista = await records.listar(nivel);
+      const lista = await servidor.listar(nivel);
       if (esta !== peticion) return;
-      const yo = claveDe(almacen.getItem("buscaminas.nombre") || "");
-      $("lista").replaceChildren(...lista.map((r) => {
-        const fila = document.createElement("li");
-        if (claveDe(r.nombre) === yo) fila.className = "yo";
-        const nombre = document.createElement("span");
-        nombre.textContent = r.nombre;
-        const marca = document.createElement("span");
-        marca.className = "ms";
-        marca.textContent = formatear(r.ms);
-        fila.append(nombre, marca);
+      const yo = servidor.jugador?.toLowerCase();
+      $("lista").replaceChildren(...lista.map((r, i) => {
+        const fila = document.createElement("tr");
+        if (r.nombre.toLowerCase() === yo) fila.className = "yo";
+        const fecha = new Date(r.fecha).toLocaleDateString("es", { day: "2-digit", month: "2-digit", year: "2-digit" });
+        for (const texto of [i + 1, r.nombre, formatear(r.ms), fecha]) {
+          fila.insertCell().textContent = texto;
+        }
         return fila;
       }));
-      $("aviso").textContent = [
-        lista.length ? "" : "Todavía no hay tiempos en este nivel.",
-        records.compartidos ? "" : "Estos tiempos solo se guardan en este navegador.",
-      ].filter(Boolean).join(" ");
+      $("aviso").textContent = lista.length ? "" : "Todavía no hay tiempos en este nivel.";
     } catch {
       if (esta === peticion) $("aviso").textContent = "No se pudo cargar la tabla. Se volverá a intentar en unos segundos.";
     }
   }
-  if (records.compartidos) {
+  if (servidor) {
     setInterval(() => { if (!document.hidden) actualizarRecords(); }, 20000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) actualizarRecords(); });
   }
 
-  function abrirDialogo(ms) {
-    marcaPendiente = { nivel, ms };
-    $("d-nivel").textContent = NIVELES[nivel].titulo.toLowerCase();
-    $("d-tiempo").textContent = formatear(ms);
-    $("d-error").textContent = "";
-    $("nombre").value = almacen.getItem("buscaminas.nombre") || "";
-    $("dialogo").showModal();
-    $("nombre").select();
+  /* ---------- Cuenta y final de partida ---------- */
+
+  let pendiente = null; // tiempo ganado que aún no se ha guardado
+  let ocupado = false;
+
+  function pintarCuenta() {
+    const jugador = servidor?.jugador;
+    $("cuenta").hidden = !servidor;
+    $("quien").textContent = jugador ? "Juegas como " + jugador : "Entra para guardar tus tiempos.";
+    $("abrir-cuenta").hidden = Boolean(jugador);
+    $("salir").hidden = !jugador;
   }
 
-  $("formulario").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const nombre = limpiarNombre($("nombre").value);
+  function ocupar(si) {
+    ocupado = si;
+    for (const b of $("dialogo").querySelectorAll("button")) b.disabled = si;
+  }
+
+  function mostrarFormulario(si) {
+    $("formulario").hidden = !si;
+    $("d-error").textContent = "";
+    $("clave").value = "";
+  }
+
+  function abrirDialogo(ms) {
+    pendiente = ms ? { nivel, ms } : null;
+    $("titulo-dialogo").textContent = ms ? "¡Has ganado!" : "Tu cuenta";
+    $("victoria").hidden = !ms;
+    if (ms) {
+      $("d-nivel").textContent = NIVELES[nivel].titulo.toLowerCase();
+      $("d-tiempo").textContent = formatear(ms);
+    }
+    $("reintentar").hidden = true;
+    const pedirCuenta = Boolean(servidor && !servidor.jugador);
+    $("d-mensaje").textContent = ms && pedirCuenta ? "Entra o crea una cuenta para guardarlo." : "";
+    mostrarFormulario(pedirCuenta);
+    $("dialogo").showModal();
+    if (servidor?.jugador && ms) guardarPendiente();
+  }
+
+  async function guardarPendiente() {
+    ocupar(true);
+    $("reintentar").hidden = true;
+    $("d-mensaje").textContent = "Guardando…";
+    try {
+      const { mejora, mejor } = await servidor.guardar(pendiente.nivel, pendiente.ms);
+      pendiente = null;
+      $("d-mensaje").textContent = mejora
+        ? `Guardado como tu mejor tiempo, ${servidor.jugador}.`
+        : `Tu mejor tiempo sigue siendo ${formatear(mejor)}.`;
+      actualizarRecords();
+    } catch (e) {
+      const caducada = e instanceof ErrorJugador;
+      $("d-mensaje").textContent = caducada ? e.message : "No se pudo guardar. Comprueba tu conexión.";
+      $("reintentar").hidden = caducada;
+      if (caducada) mostrarFormulario(true);
+      pintarCuenta();
+    } finally {
+      ocupar(false);
+    }
+  }
+
+  async function identificarse(accion) {
+    if (ocupado) return;
+    const nombre = $("nombre").value.trim();
+    const clave = $("clave").value;
     if (!nombreValido(nombre)) {
-      $("d-error").textContent = "Usa solo letras, números, espacios y guiones (máximo 16).";
+      $("d-error").textContent = "El nombre debe tener de 3 a 16 letras sin tilde, números o guiones, sin espacios.";
       return;
     }
-    $("guardar").disabled = $("descartar").disabled = true;
-    $("d-error").textContent = "";
-    try {
-      const { mejora, mejor } = await records.guardar(marcaPendiente.nivel, nombre, marcaPendiente.ms);
-      almacen.setItem("buscaminas.nombre", nombre);
-      $("estado").textContent = mejora
-        ? "Tiempo guardado: " + formatear(mejor)
-        : `Tu mejor tiempo sigue siendo ${formatear(mejor)}.`;
-      $("dialogo").close();
-      actualizarRecords();
-    } catch {
-      $("d-error").textContent = "No se pudo guardar. Comprueba tu conexión y vuelve a pulsar Guardar tiempo.";
-    } finally {
-      $("guardar").disabled = $("descartar").disabled = false;
+    if (clave.length < 6) {
+      $("d-error").textContent = "La contraseña debe tener al menos 6 caracteres.";
+      return;
     }
-  });
-  $("descartar").addEventListener("click", () => $("dialogo").close());
-  // Mientras se guarda, Escape no debe cerrar el cuadro.
-  $("dialogo").addEventListener("cancel", (e) => { if ($("guardar").disabled) e.preventDefault(); });
+    $("d-error").textContent = "";
+    ocupar(true);
+    try {
+      await servidor[accion](nombre, clave);
+    } catch (e) {
+      $("d-error").textContent = e instanceof ErrorJugador ? e.message : "No se pudo conectar. Vuelve a intentarlo.";
+      ocupar(false);
+      return;
+    }
+    ocupar(false);
+    mostrarFormulario(false);
+    pintarCuenta();
+    if (pendiente) return guardarPendiente();
+    $("dialogo").close();
+    actualizarRecords();
+  }
 
+  $("formulario").addEventListener("submit", (e) => { e.preventDefault(); identificarse("entrar"); });
+  $("registrar").addEventListener("click", () => identificarse("registrar"));
+  $("reintentar").addEventListener("click", guardarPendiente);
+  $("cerrar").addEventListener("click", () => $("dialogo").close());
+  $("abrir-cuenta").addEventListener("click", () => abrirDialogo(0));
+  $("salir").addEventListener("click", () => {
+    servidor.salir();
+    pintarCuenta();
+    actualizarRecords();
+  });
+  // Mientras se guarda, Escape no debe cerrar el cuadro.
+  $("dialogo").addEventListener("cancel", (e) => { if (ocupado) e.preventDefault(); });
+
+  pintarCuenta();
   elegirNivel(nivel);
 })();

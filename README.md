@@ -1,18 +1,21 @@
 # Buscaminas
 
-Buscaminas clásico (principiante, intermedio y experto) con tabla de mejores tiempos por nombre. Es una web estática: no hay que instalar ni compilar nada.
+Buscaminas clásico (principiante, intermedio y experto) con cuentas de jugador y tabla de puntuaciones. Es una web estática: no hay que instalar ni compilar nada.
 
 Para probarlo en tu equipo, abre `index.html`.
 
-## Compartir los récords
+## Cuentas y tabla de puntuaciones
 
-Sin configurar, los tiempos se guardan solo en cada navegador. Para que todos los jugadores vean la misma tabla:
+Cada jugador crea una cuenta con nombre y contraseña, sin correo. Se guarda su mejor tiempo en cada nivel. Funciona con Firebase:
 
-1. Crea un proyecto en [Firebase](https://console.firebase.google.com) y, dentro, una **Realtime Database**.
-2. En la pestaña **Reglas**, pega el contenido de `database.rules.json` y publícalo.
-3. Copia la dirección de la base de datos en `databaseUrl`, dentro de `config.js`.
+1. Crea un proyecto en [Firebase](https://console.firebase.google.com) y, dentro, una **Realtime Database** en modo bloqueado.
+2. En la pestaña **Reglas** de la base de datos, pega el contenido de `database.rules.json` y publícalo.
+3. En **Authentication**, activa el proveedor **Correo electrónico/contraseña**.
+4. Registra una app web y copia su `apiKey` y su `databaseURL` en `config.js`.
 
-Las reglas permiten leer la tabla y mejorar un tiempo, pero no borrarlo ni empeorarlo. No hay contraseñas: cualquiera puede usar cualquier nombre, y alguien con conocimientos podría enviar un tiempo falso.
+Las contraseñas las guarda Firebase, no este código. Como no se pide correo, no se pueden recuperar: si alguien olvida la suya, borra su usuario en Authentication y que cree la cuenta otra vez con el mismo nombre. Sus tiempos se conservan.
+
+Las reglas solo dejan que cada cuenta mejore sus propios tiempos. El reloj funciona en el navegador, así que alguien con conocimientos podría enviar un tiempo falso con su propia cuenta.
 
 ## Pruebas
 

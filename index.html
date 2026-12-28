@@ -34,10 +34,20 @@
   </section>
 
   <section class="ventana" id="panel" aria-labelledby="titulo-records">
-    <h2 class="titulo" id="titulo-records">Mejores tiempos</h2>
+    <h2 class="titulo" id="titulo-records">Puntuaciones</h2>
     <div class="records">
-      <p class="nivel-actual" id="nivel-actual"></p>
-      <ol id="lista"></ol>
+      <div class="cuenta" id="cuenta" hidden>
+        <p id="quien"></p>
+        <button type="button" class="boton" id="abrir-cuenta">Entrar o crear cuenta</button>
+        <button type="button" class="boton" id="salir">Salir</button>
+      </div>
+      <div class="hoja">
+        <table>
+          <caption id="nivel-actual"></caption>
+          <thead><tr><th scope="col">N.º</th><th scope="col">Jugador</th><th scope="col">Tiempo</th><th scope="col">Fecha</th></tr></thead>
+          <tbody id="lista"></tbody>
+        </table>
+      </div>
       <p class="aviso" id="aviso" role="status"></p>
     </div>
   </section>
@@ -55,23 +65,35 @@
 </main>
 
 <dialog class="ventana" id="dialogo" aria-labelledby="titulo-dialogo">
-  <h2 class="titulo" id="titulo-dialogo">¡Has ganado!</h2>
-  <form id="formulario">
-    <p>Tu tiempo en <span id="d-nivel"></span>:</p>
-    <p class="marca" id="d-tiempo"></p>
-    <label for="nombre">Escribe tu nombre</label>
-    <input id="nombre" maxlength="16" autocomplete="nickname" spellcheck="false" required>
-    <p class="error" id="d-error" role="alert"></p>
-    <div class="acciones">
-      <button type="submit" class="boton" id="guardar">Guardar tiempo</button>
-      <button type="button" class="boton" id="descartar">No guardar</button>
+  <h2 class="titulo" id="titulo-dialogo"></h2>
+  <div class="cuerpo">
+    <div id="victoria">
+      <p>Tu tiempo en <span id="d-nivel"></span>:</p>
+      <p class="marca" id="d-tiempo"></p>
     </div>
-  </form>
+    <p id="d-mensaje" role="status"></p>
+    <form id="formulario">
+      <label for="nombre">Nombre de jugador</label>
+      <input id="nombre" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label for="clave">Contraseña</label>
+      <input id="clave" type="password" autocomplete="current-password" aria-describedby="nota-clave">
+      <p class="nota" id="nota-clave">Mínimo 6 caracteres. Apúntala: no se puede recuperar.</p>
+      <p class="error" id="d-error" role="alert"></p>
+      <div class="acciones">
+        <button type="submit" class="boton" id="entrar">Entrar</button>
+        <button type="button" class="boton" id="registrar">Crear cuenta</button>
+      </div>
+    </form>
+    <div class="acciones">
+      <button type="button" class="boton" id="reintentar">Reintentar</button>
+      <button type="button" class="boton" id="cerrar">Cerrar</button>
+    </div>
+  </div>
 </dialog>
 
 <script src="config.js"></script>
 <script src="js/tablero.js"></script>
-<script src="js/records.js"></script>
+<script src="js/servidor.js"></script>
 <script src="js/juego.js"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { NIVELES, Tablero } = require("../js/tablero.js");
-const { recordsLocales, nombreValido, claveDe } = require("../js/records.js");
+const { nombreValido } = require("../js/servidor.js");
 
 test("cada nivel tiene sus minas y el primer clic abre un hueco", () => {
   for (const n of Object.values(NIVELES)) {
@@ -51,15 +51,7 @@ test("descubrir alrededor exige las banderas justas", () => {
   assert.notEqual(t.estado, "perdido");
 });
 
-test("los récords guardan solo el mejor tiempo de cada nombre", async () => {
-  const datos = {};
-  const r = recordsLocales({ getItem: (k) => datos[k] ?? null, setItem: (k, v) => { datos[k] = v; } });
-  await r.guardar("experto", "Ana", 5000);
-  assert.deepEqual(await r.guardar("experto", "ana", 6000), { mejora: false, mejor: 5000 });
-  await r.guardar("experto", "Luis", 4000);
-  await r.guardar("experto", "ANA", 3000);
-  assert.deepEqual((await r.listar("experto")).map((x) => x.ms), [3000, 4000]);
-  assert.ok(nombreValido("José Ñ_1"));
-  assert.ok(!nombreValido("a/b") && !nombreValido(""));
-  assert.equal(claveDe("  José  P "), "josé p");
+test("los nombres de jugador coinciden con lo que aceptan las reglas", () => {
+  for (const n of ["Ana", "jordan_01", "a-b"]) assert.ok(nombreValido(n), n);
+  for (const n of ["", "ab", "-ana", "José", "a b c", "a@b.c", "x".repeat(17)]) assert.ok(!nombreValido(n), n);
 });

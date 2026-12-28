@@ -127,21 +127,23 @@ button { cursor: pointer; touch-action: manipulation; }
 /* El mensaje no ensancha la ventana, para que el tablero no se mueva al terminar. */
 .pie p { width: 0; min-width: 100%; min-height: 1.4em; margin: 0; }
 
-#panel { width: 290px; }
+#panel { width: 380px; }
 .records { padding: 10px; }
-.nivel-actual { margin: 0 0 6px; font-weight: 700; }
-#lista {
-  min-height: 150px;
-  margin: 0;
-  padding: 4px 8px 4px 36px;
+.cuenta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.cuenta p { margin: 0; overflow-wrap: anywhere; }
+.hoja {
+  min-height: 180px;
   background: #fff;
   border: 2px solid;
   border-color: var(--sombra) var(--luz) var(--luz) var(--sombra);
 }
-#lista li { padding: 4px 0; }
-#lista li span:first-child { overflow-wrap: anywhere; }
-#lista li .ms { float: right; margin-left: 8px; font-variant-numeric: tabular-nums; }
-#lista .yo { font-weight: 700; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+caption { padding: 6px 8px; font-weight: 700; text-align: left; }
+th, td { padding: 4px 8px; text-align: left; }
+th { border-bottom: 1px solid var(--sombra); font-weight: 400; }
+td:nth-child(2) { overflow-wrap: anywhere; }
+th:nth-child(3), td:nth-child(3) { text-align: right; white-space: nowrap; }
+.yo { font-weight: 700; }
 .aviso { margin: 8px 0 0; }
 .aviso:empty { display: none; }
 
@@ -151,10 +153,11 @@ button { cursor: pointer; touch-action: manipulation; }
 
 dialog { width: 320px; margin: auto; }
 dialog::backdrop { background: rgb(0 0 0 / .35); }
-dialog form { padding: 14px 12px 10px; }
+dialog .cuerpo { padding: 14px 12px 10px; }
 dialog p { margin: 0; }
-dialog .marca { margin-bottom: 12px; font-size: 28px; font-weight: 700; }
-dialog label { display: block; margin-bottom: 4px; }
+dialog .marca { font-size: 28px; font-weight: 700; }
+dialog label { display: block; margin: 12px 0 4px; }
+.nota { margin-top: 6px; font-size: 13px; }
 dialog input {
   width: 100%;
   padding: 7px;
