@@ -6,7 +6,7 @@
 <title>Buscaminas</title>
 <meta name="description" content="Buscaminas clásico con tabla de récords por nombre.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1v14M1 8h14M3 3l10 10M13 3L3 13' stroke='%23000' stroke-width='1.6'/%3E%3Ccircle cx='8' cy='8' r='5'/%3E%3Ccircle cx='6.3' cy='6.3' r='1.4' fill='%23fff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1.4">
 </head>
 <body>
 <main>
@@ -71,6 +71,7 @@
       <li>El reloj arranca con la primera casilla, que nunca tiene mina.</li>
     </ul>
   </details>
+  <button type="button" class="version" id="version"></button>
 </main>
 
 <dialog class="ventana" id="dialogo" aria-labelledby="titulo-dialogo">
@@ -100,9 +101,20 @@
   </div>
 </dialog>
 
-<script src="config.js"></script>
-<script src="js/tablero.js"></script>
-<script src="js/servidor.js"></script>
-<script src="js/juego.js"></script>
+<dialog class="ventana" id="novedades" aria-labelledby="titulo-novedades">
+  <h2 class="titulo" id="titulo-novedades"></h2>
+  <div class="cuerpo">
+    <div class="lista-versiones" id="lista-versiones" tabindex="0" role="region" aria-labelledby="titulo-novedades"></div>
+    <div class="acciones">
+      <button type="button" class="boton" id="cerrar-novedades" autofocus>Aceptar</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="config.js?v=1.4"></script>
+<script src="js/tablero.js?v=1.4"></script>
+<script src="js/servidor.js?v=1.4"></script>
+<script src="js/versiones.js?v=1.4"></script>
+<script src="js/juego.js?v=1.4"></script>
 </body>
 </html>

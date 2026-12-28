@@ -166,7 +166,21 @@ th:nth-child(3), td:nth-child(3) { text-align: right; white-space: nowrap; }
 .ayuda summary { cursor: pointer; padding: 6px 0; }
 .ayuda ul { margin: 0; padding-left: 20px; }
 
+.version { padding: 6px 0; border: 0; background: none; color: #fff; text-decoration: underline; }
+.version:focus-visible { outline-color: #fff; outline-offset: 0; }
+.lista-versiones {
+  max-height: min(320px, 50vh);
+  overflow-y: auto;
+  padding: 8px 12px;
+  background: #fff;
+  border: 2px solid;
+  border-color: var(--sombra) var(--luz) var(--luz) var(--sombra);
+}
+.lista-versiones h3 { margin: 0; font-size: 15px; }
+.lista-versiones ul { margin: 4px 0 12px; padding-left: 20px; }
+
 dialog { width: 320px; margin: auto; }
+#novedades { width: 400px; }
 dialog::backdrop { background: rgb(0 0 0 / .35); }
 dialog .cuerpo { padding: 14px 12px 10px; }
 dialog p { margin: 0; }

@@ -17,6 +17,10 @@ Las contraseñas las guarda Firebase, no este código. Como no se pide correo, n
 
 Las reglas solo dejan que cada cuenta mejore sus propios tiempos. El reloj funciona en el navegador, así que alguien con conocimientos podría enviar un tiempo falso con su propia cuenta.
 
+## Versiones
+
+En cada actualización, añade una entrada al principio de `js/versiones.js` y cambia los `?v=` de `index.html` por el número nuevo. Los jugadores que vuelvan verán una vez la lista de novedades.
+
 ## Pruebas
 
 `node --test`

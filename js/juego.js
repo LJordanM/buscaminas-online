@@ -4,6 +4,7 @@
 
   const { NIVELES, Tablero } = window.Buscaminas;
   const { nombreValido, ErrorJugador, crearServidor } = window.Servidor;
+  const { VERSIONES, versionesNuevas } = window.Versiones;
   const $ = (id) => document.getElementById(id);
 
   // localStorage puede estar bloqueado (modo privado estricto).
@@ -15,6 +16,8 @@
   const config = window.BUSCAMINAS_CONFIG || {};
   const servidor = config.apiKey && config.databaseURL ? crearServidor(config, almacen) : null;
 
+  // El nivel se guarda desde la primera visita, así que dice si el jugador ya había entrado.
+  const primeraVisita = almacen.getItem("buscaminas.nivel") === null;
   let nivel = almacen.getItem("buscaminas.nivel");
   if (!Object.hasOwn(NIVELES, nivel)) nivel = "principiante";
   let tablero;
@@ -284,7 +287,7 @@
   addEventListener("keydown", (e) => {
     // Ctrl+R sigue recargando la página, y en el cuadro de la cuenta la R solo escribe.
     const tecla = e.key === "F2" || e.key.toLowerCase() === "r";
-    if (!tecla || e.repeat || e.ctrlKey || e.metaKey || e.altKey || $("dialogo").open) return;
+    if (!tecla || e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
     e.preventDefault();
     const casilla = $("tablero").contains(document.activeElement) ? foco : -1;
     partidaNueva();
@@ -456,6 +459,35 @@
   // Mientras se guarda, Escape no debe cerrar el cuadro.
   $("dialogo").addEventListener("cancel", (e) => { if (ocupado) e.preventDefault(); });
 
+  /* ---------- Versiones ---------- */
+
+  function mostrarVersiones(lista, titulo) {
+    $("titulo-novedades").textContent = titulo;
+    $("lista-versiones").replaceChildren(...lista.flatMap(({ version, novedades }) => {
+      const encabezado = document.createElement("h3");
+      encabezado.textContent = "Versión " + version;
+      const ul = document.createElement("ul");
+      ul.append(...novedades.map((texto) => {
+        const li = document.createElement("li");
+        li.textContent = texto;
+        return li;
+      }));
+      return [encabezado, ul];
+    }));
+    $("novedades").showModal();
+    $("lista-versiones").scrollTop = 0;
+  }
+
+  const actual = VERSIONES[0].version;
+  $("version").textContent = "Versión " + actual;
+  $("version").addEventListener("click", () => mostrarVersiones(VERSIONES, "Historial de versiones"));
+  $("cerrar-novedades").addEventListener("click", () => $("novedades").close());
+
   pintarCuenta();
   elegirNivel(nivel);
+
+  // Quien ya jugaba antes de que hubiera números de versión se quedó en la 1.2.
+  const vista = almacen.getItem("buscaminas.version") || "1.2";
+  if (!primeraVisita && vista !== actual) mostrarVersiones(versionesNuevas(vista), "Novedades");
+  almacen.setItem("buscaminas.version", actual);
 })();
