@@ -228,7 +228,14 @@
     }
   });
   addEventListener("keydown", (e) => {
-    if (e.key === "F2" && !$("dialogo").open) { e.preventDefault(); partidaNueva(); }
+    // Ctrl+R sigue recargando la página, y en el cuadro de la cuenta la R solo escribe.
+    const tecla = e.key === "F2" || e.key.toLowerCase() === "r";
+    if (!tecla || e.repeat || e.ctrlKey || e.metaKey || e.altKey || $("dialogo").open) return;
+    e.preventDefault();
+    const casilla = $("tablero").contains(document.activeElement) ? foco : -1;
+    partidaNueva();
+    // Al rehacer el tablero se pierde el foco; quien juega con teclado sigue donde estaba.
+    if (casilla >= 0) { enfocar(casilla); botones[casilla].focus({ preventScroll: true }); }
   });
 
   $("cara").addEventListener("click", partidaNueva);
