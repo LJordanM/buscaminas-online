@@ -51,6 +51,18 @@ test("descubrir alrededor exige las banderas justas", () => {
   assert.notEqual(t.estado, "perdido");
 });
 
+test("rendirse solo termina una partida en marcha", () => {
+  const t = new Tablero(NIVELES.principiante);
+  t.rendirse();
+  assert.equal(t.estado, "listo");
+  t.descubrir(0);
+  if (t.estado === "jugando") {
+    t.rendirse();
+    assert.equal(t.estado, "perdido");
+    assert.equal(t.explotada, -1);
+  }
+});
+
 test("los nombres de jugador coinciden con lo que aceptan las reglas", () => {
   for (const n of ["Ana", "jordan_01", "a-b"]) assert.ok(nombreValido(n), n);
   for (const n of ["", "ab", "-ana", "José", "a b c", "a@b.c", "x".repeat(17)]) assert.ok(!nombreValido(n), n);

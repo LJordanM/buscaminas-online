@@ -67,12 +67,69 @@
   }) + " s";
   const pintarReloj = () => pintarLed($("tiempo"), Math.floor(transcurrido() / 1000), "Segundos");
 
+  /* ---------- Récord propio e intentos ---------- */
+
+  // undefined: aún no se sabe; null: no hay récord en este nivel.
+  let record;
+  let limite = Infinity;
+
+  // Si el tiempo ya se había pasado al activar la opción, cuenta desde la partida siguiente.
+  function calcularLimite() {
+    limite = $("limitar").checked && record && transcurrido() < record ? record : Infinity;
+  }
+
+  function ponerRecord(ms) {
+    record = ms;
+    calcularLimite();
+    pintarIntentos();
+  }
+
+  // Los intentos van por jugador y nivel. Los de la sesión duran hasta cerrar la pestaña.
+  const sesion = {
+    getItem(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
+    setItem(k, v) { try { sessionStorage.setItem(k, v); } catch { /* sin guardar */ } },
+  };
+  const claveIntentos = (n) => `buscaminas.intentos.${(servidor?.jugador || "").toLowerCase()}.${n}`;
+  const leerIntentos = (sitio) => Number(sitio.getItem(claveIntentos(nivel))) || 0;
+
+  function contarIntento() {
+    for (const sitio of [almacen, sesion]) sitio.setItem(claveIntentos(nivel), leerIntentos(sitio) + 1);
+    pintarIntentos();
+  }
+
+  function pintarIntentos() {
+    $("mi-record").textContent = record ? formatear(record) : "—";
+    $("desde-record").textContent = leerIntentos(almacen);
+    $("en-sesion").textContent = leerIntentos(sesion);
+    $("nota-limite").textContent = $("limitar").checked && record === null
+      ? "Todavía no tienes un récord en este nivel." : "";
+  }
+
+  // Devuelve true si la partida acaba de terminar por tiempo.
+  function comprobarLimite() {
+    if (tablero.estado !== "jugando" || transcurrido() <= limite) return false;
+    tablero.rendirse();
+    final = performance.now();
+    clearInterval(reloj);
+    pintar();
+    $("estado").textContent = `Has superado tu récord de ${formatear(limite)}.`;
+    return true;
+  }
+
+  $("limitar").checked = almacen.getItem("buscaminas.limitar") === "1";
+  $("limitar").addEventListener("change", () => {
+    almacen.setItem("buscaminas.limitar", $("limitar").checked ? "1" : "0");
+    calcularLimite();
+    pintarIntentos();
+  });
+
   /* ---------- Tablero ---------- */
 
   function partidaNueva() {
     clearInterval(reloj);
     inicio = final = 0;
     foco = 0;
+    calcularLimite();
     tablero = new Tablero(NIVELES[nivel]);
     const nodo = $("tablero");
     nodo.style.setProperty("--columnas", tablero.columnas);
@@ -118,12 +175,13 @@
   }
 
   function jugar(accion) {
-    if (tablero.terminado) return;
+    if (tablero.terminado || comprobarLimite()) return;
     const antes = tablero.estado;
     accion();
     if (antes === "listo" && tablero.estado !== "listo") {
       inicio = performance.now();
-      reloj = setInterval(pintarReloj, 100);
+      reloj = setInterval(() => { if (!comprobarLimite()) pintarReloj(); }, 50);
+      contarIntento();
     }
     if (tablero.terminado) {
       final = performance.now();
@@ -250,6 +308,7 @@
     $("lista").replaceChildren();
     $("aviso").textContent = "";
     partidaNueva();
+    ponerRecord(undefined);
     actualizarRecords();
   }
   $("niveles").addEventListener("click", (e) => {
@@ -266,8 +325,9 @@
     }
     const esta = ++peticion;
     try {
-      const lista = await servidor.listar(nivel);
+      const { lista, record: mio } = await servidor.listar(nivel);
       if (esta !== peticion) return;
+      ponerRecord(mio);
       const yo = servidor.jugador?.toLowerCase();
       $("lista").replaceChildren(...lista.map((r, i) => {
         const fila = document.createElement("tr");
@@ -334,6 +394,8 @@
     $("d-mensaje").textContent = "Guardando…";
     try {
       const { mejora, mejor } = await servidor.guardar(pendiente.nivel, pendiente.ms);
+      if (mejora) almacen.setItem(claveIntentos(pendiente.nivel), 0);
+      ponerRecord(mejor);
       pendiente = null;
       $("d-mensaje").textContent = mejora
         ? `Guardado como tu mejor tiempo, ${servidor.jugador}.`
@@ -374,6 +436,7 @@
     ocupar(false);
     mostrarFormulario(false);
     pintarCuenta();
+    ponerRecord(undefined);
     if (pendiente) return guardarPendiente();
     $("dialogo").close();
     actualizarRecords();
@@ -387,6 +450,7 @@
   $("salir").addEventListener("click", () => {
     servidor.salir();
     pintarCuenta();
+    ponerRecord(undefined);
     actualizarRecords();
   });
   // Mientras se guarda, Escape no debe cerrar el cuadro.

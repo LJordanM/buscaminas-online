@@ -113,9 +113,14 @@
       entrar: (nombre, clave) => autenticar("signInWithPassword", nombre, clave),
       salir: () => recordar(null),
 
+      // Los mejores tiempos del nivel y el récord del jugador, aunque no esté entre ellos.
       async listar(nivel) {
-        const datos = await consulta([nivel], { orderBy: '"ms"', limitToFirst: MAXIMO });
-        return Object.values(datos || {}).sort((a, b) => a.ms - b.ms || a.fecha - b.fecha);
+        const clave = sesion?.nombre.toLowerCase();
+        const datos = await consulta([nivel], { orderBy: '"ms"', limitToFirst: MAXIMO }) || {};
+        const lista = Object.values(datos).sort((a, b) => a.ms - b.ms || a.fecha - b.fecha);
+        let mio = clave && datos[clave];
+        if (clave && !mio && lista.length === MAXIMO) mio = await consulta([nivel, clave], {});
+        return { lista, record: mio ? mio.ms : null };
       },
 
       async guardar(nivel, ms) {

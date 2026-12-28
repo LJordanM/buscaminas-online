@@ -123,9 +123,24 @@ button { cursor: pointer; touch-action: manipulation; }
 .n1 { color: #0000ff; } .n2 { color: #007b00; } .n3 { color: #f00000; } .n4 { color: #00007b; }
 .n5 { color: #7b0000; } .n6 { color: #007b7b; } .n7 { color: #000; } .n8 { color: #606060; }
 
-.pie { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 6px 6px; }
+/* El pie no ensancha la ventana: su ancho lo marca el tablero. */
+.pie { width: 0; min-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 6px 6px; }
 /* El mensaje no ensancha la ventana, para que el tablero no se mueva al terminar. */
 .pie p { width: 0; min-width: 100%; min-height: 1.4em; margin: 0; }
+
+.pie #nota-limite:empty { display: none; }
+.opcion { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.opcion input { width: 18px; height: 18px; margin: 0; }
+.intentos {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  flex-basis: 100%;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--sombra);
+}
+.intentos dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 
 #panel { width: 380px; }
 .records { padding: 10px; }

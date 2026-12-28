@@ -98,6 +98,11 @@
       }
     }
 
+    // Fin de la partida sin pisar una mina, por ejemplo al agotarse el tiempo.
+    rendirse() {
+      if (this.estado === "jugando") this.estado = "perdido";
+    }
+
     alternarBandera(i) {
       const c = this.casillas[i];
       if (this.terminado || c.abierta) return;

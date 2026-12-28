@@ -30,6 +30,13 @@
     <div class="pie">
       <button type="button" class="boton" id="modo" aria-pressed="false">Poner banderas</button>
       <p id="estado" role="status"></p>
+      <label class="opcion"><input type="checkbox" id="limitar"> Perder al superar mi récord</label>
+      <p id="nota-limite"></p>
+      <dl class="intentos">
+        <dt>Tu récord</dt><dd id="mi-record"></dd>
+        <dt>Intentos desde tu récord</dt><dd id="desde-record"></dd>
+        <dt>Intentos en esta sesión</dt><dd id="en-sesion"></dd>
+      </dl>
     </div>
   </section>
 
@@ -60,6 +67,7 @@
       <li>En el móvil, mantén pulsada una casilla para poner una bandera.</li>
       <li>Con teclado: flechas para moverte, Enter para descubrir, F para la bandera.</li>
       <li>Pulsa R, o la carita, para empezar una partida nueva.</li>
+      <li>Cada partida cuenta como un intento desde que descubres la primera casilla. Los intentos se cuentan por nivel.</li>
       <li>El reloj arranca con la primera casilla, que nunca tiene mina.</li>
     </ul>
   </details>
