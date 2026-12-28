@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "records": {
+      "$nivel": {
+        ".read": "$nivel === 'principiante' || $nivel === 'intermedio' || $nivel === 'experto'",
+        ".indexOn": "ms",
+        "$jugador": {
+          ".write": "($nivel === 'principiante' || $nivel === 'intermedio' || $nivel === 'experto') && $jugador.length <= 16 && newData.exists() && (!data.exists() || newData.child('ms').val() < data.child('ms').val())",
+          ".validate": "newData.hasChildren(['nombre', 'ms', 'fecha'])",
+          "nombre": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16" },
+          "ms": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() < 86400000" },
+          "fecha": { ".validate": "newData.val() === now" },
+          "$otro": { ".validate": false }
+        }
+      }
+    }
+  }
+}

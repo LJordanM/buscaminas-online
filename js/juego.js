@@ -1,0 +1,327 @@
+// Pantalla: dibuja el tablero, lleva el reloj y muestra los récords.
+(function () {
+  "use strict";
+
+  const { NIVELES, Tablero } = window.Buscaminas;
+  const { limpiarNombre, nombreValido, claveDe, recordsLocales, recordsCompartidos } = window.Records;
+  const $ = (id) => document.getElementById(id);
+
+  // localStorage puede estar bloqueado (modo privado estricto).
+  const almacen = {
+    getItem(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    setItem(k, v) { try { localStorage.setItem(k, v); } catch { /* sin guardar */ } },
+  };
+  const url = (window.BUSCAMINAS_CONFIG?.databaseUrl || "").trim();
+  const records = url ? recordsCompartidos(url) : recordsLocales(almacen);
+
+  let nivel = almacen.getItem("buscaminas.nivel");
+  if (!Object.hasOwn(NIVELES, nivel)) nivel = "principiante";
+  let tablero;
+  let botones = [];
+  let foco = 0;
+  let inicio = 0;
+  let final = 0;
+  let reloj = 0;
+  let modoBandera = false;
+  let marcaPendiente = null;
+
+  /* ---------- Marcadores y cara ---------- */
+
+  const SEGMENTOS = [
+    "3,1 11,1 9,3 5,3", "12,2 12,11 10,9.5 10,4", "12,13 12,22 10,20 10,14.5",
+    "3,23 11,23 9,21 5,21", "2,13 2,22 4,20 4,14.5", "2,2 2,11 4,9.5 4,4",
+    "3,12 4.5,11 9.5,11 11,12 9.5,13 4.5,13",
+  ];
+  const DIGITOS = {
+    0: "012345", 1: "12", 2: "01346", 3: "01236", 4: "1256", 5: "02356",
+    6: "023456", 7: "012", 8: "0123456", 9: "012356", "-": "6",
+  };
+
+  function pintarLed(nodo, valor, etiqueta) {
+    const v = Math.max(-99, Math.min(999, valor));
+    const texto = v < 0 ? "-" + String(-v).padStart(2, "0") : String(v).padStart(3, "0");
+    if (nodo.dataset.texto === texto) return;
+    nodo.dataset.texto = texto;
+    nodo.setAttribute("aria-label", etiqueta + ": " + v);
+    nodo.innerHTML = [...texto].map((d) =>
+      '<svg viewBox="0 0 14 24" aria-hidden="true">' + SEGMENTOS.map((p, i) =>
+        `<polygon points="${p}" class="${DIGITOS[d].includes(i) ? "on" : ""}"/>`).join("") + "</svg>"
+    ).join("");
+  }
+
+  const GESTOS = {
+    normal: '<circle cx="9" cy="10" r="1.4"/><circle cx="15" cy="10" r="1.4"/><path d="M7.5 14.5q4.5 4 9 0"/>',
+    susto: '<circle cx="9" cy="9.5" r="1.4"/><circle cx="15" cy="9.5" r="1.4"/><circle cx="12" cy="16" r="2" class="hueco"/>',
+    perdido: '<path d="M7.5 8.5l3 3m0-3l-3 3M13.5 8.5l3 3m0-3l-3 3M7.5 17q4.5-4 9 0"/>',
+    ganado: '<path d="M5 8.5h14M7 9h4v2.5H7.6zM13 9h4l-.6 2.5H13z" class="gafas"/><path d="M7.5 15q4.5 3.5 9 0"/>',
+  };
+  function ponerCara(gesto) {
+    $("cara").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" class="piel"/>${GESTOS[gesto]}</svg>`;
+  }
+
+  /* ---------- Reloj ---------- */
+
+  const transcurrido = () => (inicio ? (final || performance.now()) - inicio : 0);
+  const formatear = (ms) => (ms / 1000).toLocaleString("es", {
+    minimumFractionDigits: 2, maximumFractionDigits: 2,
+  }) + " s";
+  const pintarReloj = () => pintarLed($("tiempo"), Math.floor(transcurrido() / 1000), "Segundos");
+
+  /* ---------- Tablero ---------- */
+
+  function partidaNueva() {
+    clearInterval(reloj);
+    inicio = final = 0;
+    foco = 0;
+    tablero = new Tablero(NIVELES[nivel]);
+    const nodo = $("tablero");
+    nodo.style.setProperty("--columnas", tablero.columnas);
+    nodo.replaceChildren(...tablero.casillas.map((_, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.i = i;
+      b.tabIndex = i === 0 ? 0 : -1;
+      return b;
+    }));
+    botones = [...nodo.children];
+    $("estado").textContent = "";
+    pintar();
+  }
+
+  function pintar() {
+    const perdido = tablero.estado === "perdido";
+    tablero.casillas.forEach((c, i) => {
+      let clase = "casilla";
+      let texto = "";
+      let que = "sin descubrir";
+      if (c.bandera) {
+        const mala = perdido && !c.mina;
+        clase += mala ? " mina mala" : " bandera";
+        que = mala ? "bandera equivocada" : "bandera";
+      } else if (c.mina && (c.abierta || perdido)) {
+        clase += " abierta mina" + (i === tablero.explotada ? " explotada" : "");
+        que = "mina";
+      } else if (c.abierta) {
+        clase += " abierta" + (c.numero ? " n" + c.numero : "");
+        texto = c.numero || "";
+        que = c.numero ? String(c.numero) : "vacía";
+      }
+      const b = botones[i];
+      if (b.className !== clase) b.className = clase;
+      if (b.textContent !== String(texto)) b.textContent = texto;
+      const donde = `Fila ${Math.floor(i / tablero.columnas) + 1}, columna ${i % tablero.columnas + 1}: `;
+      b.setAttribute("aria-label", donde + que);
+    });
+    pintarLed($("minas"), tablero.minas - tablero.banderas, "Minas por marcar");
+    pintarReloj();
+    ponerCara(tablero.terminado ? tablero.estado : "normal");
+  }
+
+  function jugar(accion) {
+    if (tablero.terminado) return;
+    const antes = tablero.estado;
+    accion();
+    if (antes === "listo" && tablero.estado !== "listo") {
+      inicio = performance.now();
+      reloj = setInterval(pintarReloj, 100);
+    }
+    if (tablero.terminado) {
+      final = performance.now();
+      clearInterval(reloj);
+    }
+    pintar();
+    if (tablero.estado === "perdido") $("estado").textContent = "Has pisado una mina.";
+    if (tablero.estado === "ganado") abrirDialogo(Math.max(1, Math.round(final - inicio)));
+  }
+
+  const descubrir = (i) => jugar(() => tablero.descubrir(i));
+  const alrededor = (i) => jugar(() => tablero.descubrirAlrededor(i));
+  const bandera = (i) => jugar(() => tablero.alternarBandera(i));
+
+  /* ---------- Ratón, dedo y teclado ---------- */
+
+  const indice = (e) => {
+    const b = e.target.closest?.(".casilla");
+    return b ? Number(b.dataset.i) : -1;
+  };
+  let pulsacion = 0;
+  let ignorarClic = false;
+  let tactil = false;
+
+  function enfocar(i) {
+    botones[foco].tabIndex = -1;
+    foco = i;
+    botones[i].tabIndex = 0;
+  }
+
+  $("tablero").addEventListener("pointerdown", (e) => {
+    const i = indice(e);
+    if (i < 0) return;
+    enfocar(i);
+    ignorarClic = false;
+    tactil = e.pointerType === "touch";
+    if (tactil) {
+      clearTimeout(pulsacion);
+      pulsacion = setTimeout(() => {
+        ignorarClic = true;
+        bandera(i);
+        navigator.vibrate?.(30);
+      }, 350);
+    } else if (e.button === 1 || e.buttons === 3) {
+      // Botón central, o izquierdo y derecho a la vez.
+      e.preventDefault();
+      ignorarClic = true;
+      alrededor(i);
+      return;
+    } else if (e.button === 2) {
+      bandera(i);
+      return;
+    }
+    if (!tablero.terminado) ponerCara("susto");
+  });
+  // Con un botón ya pulsado, el segundo llega como pointermove, no como pointerdown.
+  $("tablero").addEventListener("mousedown", (e) => {
+    const i = indice(e);
+    if (i < 0 || tactil || e.buttons !== 3 || ignorarClic) return;
+    ignorarClic = true;
+    alrededor(i);
+  });
+  const soltar = () => {
+    clearTimeout(pulsacion);
+    if (tablero && !tablero.terminado) ponerCara("normal");
+  };
+  addEventListener("pointerup", soltar);
+  addEventListener("pointercancel", soltar);
+  $("tablero").addEventListener("contextmenu", (e) => e.preventDefault());
+
+  $("tablero").addEventListener("click", (e) => {
+    const i = indice(e);
+    if (i < 0) return;
+    if (ignorarClic) { ignorarClic = false; return; }
+    const abierta = tablero.casillas[i].abierta;
+    // En pantalla táctil basta un toque sobre el número.
+    if (abierta) { if (tactil) alrededor(i); } else if (modoBandera) bandera(i);
+    else descubrir(i);
+  });
+  $("tablero").addEventListener("dblclick", (e) => {
+    const i = indice(e);
+    if (i >= 0 && !tactil) alrededor(i);
+  });
+
+  $("tablero").addEventListener("keydown", (e) => {
+    const col = foco % tablero.columnas;
+    let destino = -1;
+    if (e.key === "ArrowLeft" && col > 0) destino = foco - 1;
+    else if (e.key === "ArrowRight" && col < tablero.columnas - 1) destino = foco + 1;
+    else if (e.key === "ArrowUp") destino = foco - tablero.columnas;
+    else if (e.key === "ArrowDown") destino = foco + tablero.columnas;
+    else if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey) return bandera(foco);
+    else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (e.repeat) return;
+      return tablero.casillas[foco].abierta ? alrededor(foco) : descubrir(foco);
+    }
+    if (e.key.startsWith("Arrow")) e.preventDefault();
+    if (destino >= 0 && destino < botones.length) {
+      enfocar(destino);
+      botones[destino].focus();
+    }
+  });
+  addEventListener("keydown", (e) => {
+    if (e.key === "F2" && !$("dialogo").open) { e.preventDefault(); partidaNueva(); }
+  });
+
+  $("cara").addEventListener("click", partidaNueva);
+  $("modo").addEventListener("click", () => {
+    modoBandera = !modoBandera;
+    $("modo").setAttribute("aria-pressed", modoBandera);
+  });
+
+  /* ---------- Niveles ---------- */
+
+  function elegirNivel(nuevo) {
+    nivel = nuevo;
+    almacen.setItem("buscaminas.nivel", nivel);
+    for (const b of $("niveles").children) b.setAttribute("aria-pressed", b.dataset.nivel === nivel);
+    $("nivel-actual").textContent = NIVELES[nivel].titulo;
+    $("lista").replaceChildren();
+    $("aviso").textContent = "";
+    partidaNueva();
+    actualizarRecords();
+  }
+  $("niveles").addEventListener("click", (e) => {
+    if (e.target.dataset.nivel) elegirNivel(e.target.dataset.nivel);
+  });
+
+  /* ---------- Récords ---------- */
+
+  let peticion = 0;
+  async function actualizarRecords() {
+    const esta = ++peticion;
+    try {
+      const lista = await records.listar(nivel);
+      if (esta !== peticion) return;
+      const yo = claveDe(almacen.getItem("buscaminas.nombre") || "");
+      $("lista").replaceChildren(...lista.map((r) => {
+        const fila = document.createElement("li");
+        if (claveDe(r.nombre) === yo) fila.className = "yo";
+        const nombre = document.createElement("span");
+        nombre.textContent = r.nombre;
+        const marca = document.createElement("span");
+        marca.className = "ms";
+        marca.textContent = formatear(r.ms);
+        fila.append(nombre, marca);
+        return fila;
+      }));
+      $("aviso").textContent = [
+        lista.length ? "" : "Todavía no hay tiempos en este nivel.",
+        records.compartidos ? "" : "Estos tiempos solo se guardan en este navegador.",
+      ].filter(Boolean).join(" ");
+    } catch {
+      if (esta === peticion) $("aviso").textContent = "No se pudo cargar la tabla. Se volverá a intentar en unos segundos.";
+    }
+  }
+  if (records.compartidos) {
+    setInterval(() => { if (!document.hidden) actualizarRecords(); }, 20000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) actualizarRecords(); });
+  }
+
+  function abrirDialogo(ms) {
+    marcaPendiente = { nivel, ms };
+    $("d-nivel").textContent = NIVELES[nivel].titulo.toLowerCase();
+    $("d-tiempo").textContent = formatear(ms);
+    $("d-error").textContent = "";
+    $("nombre").value = almacen.getItem("buscaminas.nombre") || "";
+    $("dialogo").showModal();
+    $("nombre").select();
+  }
+
+  $("formulario").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const nombre = limpiarNombre($("nombre").value);
+    if (!nombreValido(nombre)) {
+      $("d-error").textContent = "Usa solo letras, números, espacios y guiones (máximo 16).";
+      return;
+    }
+    $("guardar").disabled = $("descartar").disabled = true;
+    $("d-error").textContent = "";
+    try {
+      const { mejora, mejor } = await records.guardar(marcaPendiente.nivel, nombre, marcaPendiente.ms);
+      almacen.setItem("buscaminas.nombre", nombre);
+      $("estado").textContent = mejora
+        ? "Tiempo guardado: " + formatear(mejor)
+        : `Tu mejor tiempo sigue siendo ${formatear(mejor)}.`;
+      $("dialogo").close();
+      actualizarRecords();
+    } catch {
+      $("d-error").textContent = "No se pudo guardar. Comprueba tu conexión y vuelve a pulsar Guardar tiempo.";
+    } finally {
+      $("guardar").disabled = $("descartar").disabled = false;
+    }
+  });
+  $("descartar").addEventListener("click", () => $("dialogo").close());
+  // Mientras se guarda, Escape no debe cerrar el cuadro.
+  $("dialogo").addEventListener("cancel", (e) => { if ($("guardar").disabled) e.preventDefault(); });
+
+  elegirNivel(nivel);
+})();

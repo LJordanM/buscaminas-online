@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buscaminas</title>
+<meta name="description" content="Buscaminas clásico con tabla de récords por nombre.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1v14M1 8h14M3 3l10 10M13 3L3 13' stroke='%23000' stroke-width='1.6'/%3E%3Ccircle cx='8' cy='8' r='5'/%3E%3Ccircle cx='6.3' cy='6.3' r='1.4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="ventana" id="juego" aria-label="Juego">
+    <h1 class="titulo">Buscaminas</h1>
+    <div class="niveles" id="niveles" role="group" aria-label="Nivel">
+      <button type="button" data-nivel="principiante">Principiante</button>
+      <button type="button" data-nivel="intermedio">Intermedio</button>
+      <button type="button" data-nivel="experto">Experto</button>
+    </div>
+    <div class="desliza">
+      <div class="marco">
+        <div class="cabecera">
+          <div class="led" id="minas" role="img"></div>
+          <button type="button" class="cara" id="cara" aria-label="Partida nueva" title="Partida nueva (F2)"></button>
+          <div class="led" id="tiempo" role="img"></div>
+        </div>
+        <div class="tablero" id="tablero" role="group" aria-label="Tablero"></div>
+      </div>
+    </div>
+    <div class="pie">
+      <button type="button" class="boton" id="modo" aria-pressed="false">Poner banderas</button>
+      <p id="estado" role="status"></p>
+    </div>
+  </section>
+
+  <section class="ventana" id="panel" aria-labelledby="titulo-records">
+    <h2 class="titulo" id="titulo-records">Mejores tiempos</h2>
+    <div class="records">
+      <p class="nivel-actual" id="nivel-actual"></p>
+      <ol id="lista"></ol>
+      <p class="aviso" id="aviso" role="status"></p>
+    </div>
+  </section>
+
+  <details class="ayuda">
+    <summary>Cómo se juega</summary>
+    <ul>
+      <li>Clic izquierdo descubre una casilla. Clic derecho pone o quita una bandera.</li>
+      <li>Doble clic en un número con sus banderas puestas descubre las casillas de alrededor.</li>
+      <li>En el móvil, mantén pulsada una casilla para poner una bandera.</li>
+      <li>Con teclado: flechas para moverte, Enter para descubrir, F para la bandera y F2 para empezar de nuevo.</li>
+      <li>El reloj arranca con la primera casilla, que nunca tiene mina.</li>
+    </ul>
+  </details>
+</main>
+
+<dialog class="ventana" id="dialogo" aria-labelledby="titulo-dialogo">
+  <h2 class="titulo" id="titulo-dialogo">¡Has ganado!</h2>
+  <form id="formulario">
+    <p>Tu tiempo en <span id="d-nivel"></span>:</p>
+    <p class="marca" id="d-tiempo"></p>
+    <label for="nombre">Escribe tu nombre</label>
+    <input id="nombre" maxlength="16" autocomplete="nickname" spellcheck="false" required>
+    <p class="error" id="d-error" role="alert"></p>
+    <div class="acciones">
+      <button type="submit" class="boton" id="guardar">Guardar tiempo</button>
+      <button type="button" class="boton" id="descartar">No guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script src="js/tablero.js"></script>
+<script src="js/records.js"></script>
+<script src="js/juego.js"></script>
+</body>
+</html>
