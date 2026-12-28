@@ -18,6 +18,7 @@
       this.banderas = 0;
       this.descubiertas = 0;
       this.explotada = -1;
+      this.minado = false;
       this.casillas = Array.from({ length: columnas * filas }, () => ({
         mina: false, abierta: false, bandera: false, numero: 0,
       }));
@@ -50,18 +51,24 @@
       for (let n = 0; n < this.minas; n++) {
         const j = n + Math.floor(this.azar() * (sitios.length - n));
         [sitios[n], sitios[j]] = [sitios[j], sitios[n]];
-        this.casillas[sitios[n]].mina = true;
       }
+      this.ponerMinas(sitios.slice(0, this.minas));
+    }
+
+    // Con las minas ya puestas, el primer clic no coloca otras: así se repite una partida.
+    ponerMinas(sitios) {
+      for (const i of sitios) this.casillas[i].mina = true;
       this.casillas.forEach((c, i) => {
         c.numero = this.vecinas(i).filter((v) => this.casillas[v].mina).length;
       });
+      this.minado = true;
     }
 
     descubrir(i) {
       const casilla = this.casillas[i];
       if (this.terminado || casilla.abierta || casilla.bandera) return;
       if (this.estado === "listo") {
-        this.colocarMinas(i);
+        if (!this.minado) this.colocarMinas(i);
         this.estado = "jugando";
       }
       this.abrir([i]);

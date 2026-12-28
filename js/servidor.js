@@ -102,7 +102,7 @@
 
     function consulta(ruta, parametros, opciones) {
       const url = new URL(databaseURL);
-      url.pathname = "/records/" + ruta.map(encodeURIComponent).join("/") + ".json";
+      url.pathname = "/" + ruta.map(encodeURIComponent).join("/") + ".json";
       for (const [k, v] of Object.entries(parametros)) url.searchParams.set(k, v);
       return pedir(url.href, opciones);
     }
@@ -116,24 +116,38 @@
       // Los mejores tiempos del nivel y el récord del jugador, aunque no esté entre ellos.
       async listar(nivel) {
         const clave = sesion?.nombre.toLowerCase();
-        const datos = await consulta([nivel], { orderBy: '"ms"', limitToFirst: MAXIMO }) || {};
-        const lista = Object.values(datos).sort((a, b) => a.ms - b.ms || a.fecha - b.fecha);
-        let mio = clave && datos[clave];
-        if (clave && !mio && lista.length === MAXIMO) mio = await consulta([nivel, clave], {});
+        const [datos, repeticiones] = await Promise.all([
+          consulta(["records", nivel], { orderBy: '"ms"', limitToFirst: MAXIMO }),
+          // Solo los nombres. Si falla, la tabla se muestra igual, sin botones para ver.
+          consulta(["repeticiones", nivel], { shallow: true }).catch(() => null),
+        ]);
+        const lista = Object.entries(datos || {})
+          .map(([jugador, r]) => ({ ...r, jugador, repeticion: Boolean(repeticiones?.[jugador]) }))
+          .sort((a, b) => a.ms - b.ms || a.fecha - b.fecha);
+        let mio = clave && datos?.[clave];
+        if (clave && !mio && lista.length === MAXIMO) mio = await consulta(["records", nivel, clave], {});
         return { lista, record: mio ? mio.ms : null };
       },
 
-      async guardar(nivel, ms) {
+      // El récord y su repetición se escriben a la vez: o se guardan los dos o ninguno.
+      async guardar(nivel, ms, datos) {
         const auth = await token();
         const { nombre } = sesion;
-        const ruta = [nivel, nombre.toLowerCase()];
-        const anterior = await consulta(ruta, {});
+        const jugador = nombre.toLowerCase();
+        const anterior = await consulta(["records", nivel, jugador], {});
         if (anterior && anterior.ms <= ms) return { mejora: false, mejor: anterior.ms };
-        await consulta(ruta, { auth }, {
-          method: "PUT",
-          body: JSON.stringify({ nombre, ms, fecha: { ".sv": "timestamp" } }),
+        await consulta([""], { auth }, {
+          method: "PATCH",
+          body: JSON.stringify({
+            [`records/${nivel}/${jugador}`]: { nombre, ms, fecha: { ".sv": "timestamp" } },
+            [`repeticiones/${nivel}/${jugador}`]: { ms, datos },
+          }),
         });
         return { mejora: true, mejor: ms };
+      },
+
+      async repeticion(nivel, jugador) {
+        return (await consulta(["repeticiones", nivel, jugador], {}))?.datos;
       },
     };
   }

@@ -5,6 +5,11 @@
   "use strict";
 
   const VERSIONES = [
+    { version: "1.5", novedades: [
+      "Repeticiones: vuelve a ver tus últimas partidas de cada nivel, con el movimiento del ratón y cada clic.",
+      "Cada récord nuevo guarda su mapa y su repetición. Pulsa Ver en la tabla para verlos, también los de otros jugadores.",
+      "En una repetición puedes cambiar la velocidad, ir a cualquier momento y ver el mapa completo.",
+    ] },
     { version: "1.4", novedades: [
       "Número de versión y esta ventana con las novedades de cada actualización.",
     ] },

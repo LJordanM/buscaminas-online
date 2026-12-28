@@ -5,12 +5,15 @@
   const { NIVELES, Tablero } = window.Buscaminas;
   const { nombreValido, ErrorJugador, crearServidor } = window.Servidor;
   const { VERSIONES, versionesNuevas } = window.Versiones;
+  const { DESCUBRIR, ALREDEDOR, BANDERA, RESULTADOS, Grabadora, leer } = window.Repeticion;
+  const { pintarCasillas } = window.Pintura;
+  const { abrirVisor } = window.Visor;
   const $ = (id) => document.getElementById(id);
 
   // localStorage puede estar bloqueado (modo privado estricto).
   const almacen = {
     getItem(k) { try { return localStorage.getItem(k); } catch { return null; } },
-    setItem(k, v) { try { localStorage.setItem(k, v); } catch { /* sin guardar */ } },
+    setItem(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
     removeItem(k) { try { localStorage.removeItem(k); } catch { /* sin guardar */ } },
   };
   const config = window.BUSCAMINAS_CONFIG || {};
@@ -114,6 +117,7 @@
     tablero.rendirse();
     final = performance.now();
     clearInterval(reloj);
+    guardarIntento("tiempo");
     pintar();
     $("estado").textContent = `Has superado tu récord de ${formatear(limite)}.`;
     return true;
@@ -126,14 +130,93 @@
     pintarIntentos();
   });
 
+  /* ---------- Repeticiones ---------- */
+
+  const MAX_INTENTOS = 15;
+  let grabadora = null;
+
+  const claveRepeticiones = (n) => `buscaminas.repeticiones.${(servidor?.jugador || "").toLowerCase()}.${n}`;
+  function leerRepeticiones(n) {
+    try {
+      const lista = JSON.parse(almacen.getItem(claveRepeticiones(n)));
+      return Array.isArray(lista) ? lista : [];
+    } catch {
+      return [];
+    }
+  }
+
+  // Guarda la partida que acaba de terminar entre las últimas de su nivel y la devuelve.
+  function guardarIntento(resultado) {
+    const ms = Math.max(1, Math.round(transcurrido()));
+    const datos = grabadora.terminar(tablero, resultado, ms, Date.now());
+    const lista = [datos, ...leerRepeticiones(grabadora.nivel)].slice(0, MAX_INTENTOS);
+    // Si el navegador se queda sin sitio, se descartan las más antiguas.
+    while (lista.length && !almacen.setItem(claveRepeticiones(grabadora.nivel), JSON.stringify(lista))) lista.pop();
+    return datos;
+  }
+
+  function anotarRaton(e, forzar) {
+    if (tablero.terminado || (!inicio && !forzar)) return;
+    const caja = botones[0].getBoundingClientRect();
+    grabadora.raton((e.clientX - caja.left) / caja.width, (e.clientY - caja.top) / caja.height,
+      Math.round(transcurrido()), forzar);
+  }
+
+  function botonVer(etiqueta, accion) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "ver";
+    b.textContent = "Ver";
+    b.setAttribute("aria-label", etiqueta);
+    b.addEventListener("click", accion);
+    return b;
+  }
+
+  $("ver-intentos").addEventListener("click", () => {
+    const lista = leerRepeticiones(nivel).map(leer).filter(Boolean);
+    $("titulo-intentos").textContent = "Repeticiones: " + NIVELES[nivel].titulo.toLowerCase();
+    $("nota-intentos").textContent = lista.length
+      ? `Tus últimas partidas, hasta ${MAX_INTENTOS}. Se guardan en este navegador.`
+      : "Todavía no hay partidas grabadas en este nivel.";
+    $("hoja-intentos").hidden = !lista.length;
+    $("lista-intentos").replaceChildren(...lista.map((r) => {
+      const fila = document.createElement("tr");
+      const fecha = new Date(r.fecha).toLocaleString("es", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      for (const texto of [RESULTADOS[r.resultado], formatear(r.ms), fecha]) fila.insertCell().textContent = texto;
+      fila.insertCell().append(botonVer(`Ver la partida del ${fecha}`, () => abrirVisor(r, "Repetición del " + fecha)));
+      return fila;
+    }));
+    $("intentos").showModal();
+  });
+  $("cerrar-intentos").addEventListener("click", () => $("intentos").close());
+
+  async function verRecord(n, fila) {
+    $("aviso").textContent = "Cargando la repetición…";
+    try {
+      const r = leer(await servidor.repeticion(n, fila.jugador));
+      // Un récord hecho con una versión antigua del juego puede no traer la suya.
+      if (!r || r.nivel !== n || r.ms !== fila.ms) {
+        $("aviso").textContent = "Este récord no tiene repetición.";
+        return;
+      }
+      $("aviso").textContent = "";
+      if (!document.querySelector("dialog[open]")) abrirVisor(r, "Récord de " + fila.nombre);
+    } catch {
+      $("aviso").textContent = "No se pudo cargar la repetición. Vuelve a intentarlo.";
+    }
+  }
+
   /* ---------- Tablero ---------- */
 
   function partidaNueva() {
+    // Los reinicios casi inmediatos no se graban, para no desplazar a las partidas de verdad.
+    if (tablero?.estado === "jugando" && transcurrido() >= 3000) guardarIntento("abandono");
     clearInterval(reloj);
     inicio = final = 0;
     foco = 0;
     calcularLimite();
     tablero = new Tablero(NIVELES[nivel]);
+    grabadora = new Grabadora(nivel);
     const nodo = $("tablero");
     nodo.style.setProperty("--columnas", tablero.columnas);
     nodo.replaceChildren(...tablero.casillas.map((_, i) => {
@@ -149,55 +232,49 @@
   }
 
   function pintar() {
-    const perdido = tablero.estado === "perdido";
-    tablero.casillas.forEach((c, i) => {
-      let clase = "casilla";
-      let texto = "";
-      let que = "sin descubrir";
-      if (c.bandera) {
-        const mala = perdido && !c.mina;
-        clase += mala ? " mina mala" : " bandera";
-        que = mala ? "bandera equivocada" : "bandera";
-      } else if (c.mina && (c.abierta || perdido)) {
-        clase += " abierta mina" + (i === tablero.explotada ? " explotada" : "");
-        que = "mina";
-      } else if (c.abierta) {
-        clase += " abierta" + (c.numero ? " n" + c.numero : "");
-        texto = c.numero || "";
-        que = c.numero ? String(c.numero) : "vacía";
-      }
-      const b = botones[i];
-      if (b.className !== clase) b.className = clase;
-      if (b.textContent !== String(texto)) b.textContent = texto;
+    pintarCasillas(tablero, botones).forEach((que, i) => {
       const donde = `Fila ${Math.floor(i / tablero.columnas) + 1}, columna ${i % tablero.columnas + 1}: `;
-      b.setAttribute("aria-label", donde + que);
+      botones[i].setAttribute("aria-label", donde + que);
     });
     pintarLed($("minas"), tablero.minas - tablero.banderas, "Minas por marcar");
     pintarReloj();
     ponerCara(tablero.terminado ? tablero.estado : "normal");
   }
 
-  function jugar(accion) {
+  const ACCIONES = {
+    [DESCUBRIR]: (i) => tablero.descubrir(i),
+    [ALREDEDOR]: (i) => tablero.descubrirAlrededor(i),
+    [BANDERA]: (i) => tablero.alternarBandera(i),
+  };
+
+  function jugar(tipo, i) {
     if (tablero.terminado || comprobarLimite()) return;
-    const antes = tablero.estado;
-    accion();
-    if (antes === "listo" && tablero.estado !== "listo") {
-      inicio = performance.now();
+    const huella = () => [tablero.estado, tablero.descubiertas, tablero.banderas].join();
+    const antes = huella();
+    const empezaba = tablero.estado === "listo";
+    const ahora = performance.now();
+    ACCIONES[tipo](i);
+    if (huella() === antes) return pintar();
+    if (empezaba && tablero.estado !== "listo") {
+      inicio = ahora;
       reloj = setInterval(() => { if (!comprobarLimite()) pintarReloj(); }, 50);
       contarIntento();
     }
+    grabadora.accion(tipo, i, inicio ? Math.round(ahora - inicio) : 0);
+    let datos;
     if (tablero.terminado) {
-      final = performance.now();
+      final = ahora;
       clearInterval(reloj);
+      datos = guardarIntento(tablero.estado === "ganado" ? "ganado" : "mina");
     }
     pintar();
     if (tablero.estado === "perdido") $("estado").textContent = "Has pisado una mina.";
-    if (tablero.estado === "ganado") abrirDialogo(Math.max(1, Math.round(final - inicio)));
+    if (tablero.estado === "ganado") abrirDialogo(Math.max(1, Math.round(final - inicio)), datos);
   }
 
-  const descubrir = (i) => jugar(() => tablero.descubrir(i));
-  const alrededor = (i) => jugar(() => tablero.descubrirAlrededor(i));
-  const bandera = (i) => jugar(() => tablero.alternarBandera(i));
+  const descubrir = (i) => jugar(DESCUBRIR, i);
+  const alrededor = (i) => jugar(ALREDEDOR, i);
+  const bandera = (i) => jugar(BANDERA, i);
 
   /* ---------- Ratón, dedo y teclado ---------- */
 
@@ -216,6 +293,12 @@
     botones[foco].tabIndex = -1;
     foco = i;
     botones[i].tabIndex = 0;
+  }
+
+  // Fuera del tablero también se graba: el ratón sale y vuelve a entrar.
+  addEventListener("pointermove", (e) => { if (e.pointerType !== "touch") anotarRaton(e, false); });
+  for (const tipo of ["pointerdown", "mousedown", "pointerup"]) {
+    $("tablero").addEventListener(tipo, (e) => anotarRaton(e, true), true);
   }
 
   $("tablero").addEventListener("pointerdown", (e) => {
@@ -309,6 +392,7 @@
     for (const b of $("niveles").children) b.setAttribute("aria-pressed", b.dataset.nivel === nivel);
     $("nivel-actual").textContent = NIVELES[nivel].titulo;
     $("lista").replaceChildren();
+    tablaPintada = "";
     $("aviso").textContent = "";
     partidaNueva();
     ponerRecord(undefined);
@@ -321,6 +405,7 @@
   /* ---------- Puntuaciones ---------- */
 
   let peticion = 0;
+  let tablaPintada = "";
   async function actualizarRecords() {
     if (!servidor) {
       $("aviso").textContent = "La tabla todavía no está conectada. Los tiempos no se guardan.";
@@ -332,6 +417,12 @@
       if (esta !== peticion) return;
       ponerRecord(mio);
       const yo = servidor.jugador?.toLowerCase();
+      $("aviso").textContent = lista.length ? "" : "Todavía no hay tiempos en este nivel.";
+      // Si no ha cambiado nada no se rehace, para no quitar el foco a los botones.
+      const huella = JSON.stringify([yo, lista]);
+      if (huella === tablaPintada) return;
+      tablaPintada = huella;
+      const n = nivel;
       $("lista").replaceChildren(...lista.map((r, i) => {
         const fila = document.createElement("tr");
         if (r.nombre.toLowerCase() === yo) fila.className = "yo";
@@ -339,9 +430,10 @@
         for (const texto of [i + 1, r.nombre, formatear(r.ms), fecha]) {
           fila.insertCell().textContent = texto;
         }
+        const celda = fila.insertCell();
+        if (r.repeticion) celda.append(botonVer(`Ver el récord de ${r.nombre}`, () => verRecord(n, r)));
         return fila;
       }));
-      $("aviso").textContent = lista.length ? "" : "Todavía no hay tiempos en este nivel.";
     } catch {
       if (esta === peticion) $("aviso").textContent = "No se pudo cargar la tabla. Se volverá a intentar en unos segundos.";
     }
@@ -375,8 +467,8 @@
     $("clave").value = "";
   }
 
-  function abrirDialogo(ms) {
-    pendiente = ms ? { nivel, ms } : null;
+  function abrirDialogo(ms, datos) {
+    pendiente = ms ? { nivel, ms, datos } : null;
     $("titulo-dialogo").textContent = ms ? "¡Has ganado!" : "Tu cuenta";
     $("victoria").hidden = !ms;
     if (ms) {
@@ -396,7 +488,7 @@
     $("reintentar").hidden = true;
     $("d-mensaje").textContent = "Guardando…";
     try {
-      const { mejora, mejor } = await servidor.guardar(pendiente.nivel, pendiente.ms);
+      const { mejora, mejor } = await servidor.guardar(pendiente.nivel, pendiente.ms, pendiente.datos);
       if (mejora) almacen.setItem(claveIntentos(pendiente.nivel), 0);
       ponerRecord(mejor);
       pendiente = null;

@@ -13,6 +13,18 @@
           "$otro": { ".validate": false }
         }
       }
+    },
+    "repeticiones": {
+      "$nivel": {
+        ".read": "$nivel === 'principiante' || $nivel === 'intermedio' || $nivel === 'experto'",
+        "$jugador": {
+          ".write": "auth != null && auth.token.email === $jugador + '@jugadores.buscaminas.example.com' && newData.exists()",
+          ".validate": "newData.hasChildren(['ms', 'datos']) && newData.child('ms').val() === newData.parent().parent().parent().child('records').child($nivel).child($jugador).child('ms').val()",
+          "ms": { ".validate": "newData.isNumber()" },
+          "datos": { ".validate": "newData.isString() && newData.val().length <= 400000" },
+          "$otro": { ".validate": false }
+        }
+      }
     }
   }
 }
